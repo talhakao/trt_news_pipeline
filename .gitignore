@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+
+# Airflow
+logs/
+dags/__pycache__/
+plugins/__pycache__/
+
+# Secrets
+secrets/
+*.json
+.env
+
+# VSCode
+.vscode/
