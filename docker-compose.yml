@@ -1,0 +1,86 @@
+services:
+  postgres:
+    image: postgres:13
+    environment:
+      - POSTGRES_USER=airflow
+      - POSTGRES_PASSWORD=airflow
+      - POSTGRES_DB=airflow
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
+      interval: 5s
+      retries: 5
+    volumes:
+      - postgres_data:/var/lib/postgresql/data   # kalıcı DB
+
+  airflow-webserver:
+    image: my-airflow:2.9.3
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=LocalExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - AIRFLOW__WEBSERVER__WORKERS=2
+      - AIRFLOW__WEBSERVER__SECRET_KEY=HhPfLTQKKQBrRkohP_5GVVIzCY4I6Zet8udU6_Pcg7iHqYiD84LslPMujE5m4XyCS1I0pZ7ZofkgdYu4jNQGhA
+      - AIRFLOW__WEBSERVER__BASE_URL=http://localhost:8080
+      # Pipeline envs
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - BQ_PROJECT_ID=${BQ_PROJECT_ID}
+      - BQ_DATASET_ID=${BQ_DATASET_ID}
+      - BQ_TABLE_ID=${BQ_TABLE_ID}
+      - SOURCE_NAME=${SOURCE_NAME}
+      - GOOGLE_APPLICATION_CREDENTIALS=/home/airflow/.google/bigquery_key.json
+      - _PIP_ADDITIONAL_REQUIREMENTS=google-cloud-bigquery==3.20.1 google-generativeai==0.7.2 beautifulsoup4==4.12.3 requests==2.32.3 python-dotenv==1.0.1
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./plugins:/opt/airflow/plugins
+      - "C:/Users/ttalh/Downloads/trt_news_pipeline/secrets/bigquery_key.json:/home/airflow/.google/bigquery_key.json:ro"
+    ports:
+      - "8080:8080"
+    command: webserver
+
+  airflow-scheduler:
+    image: my-airflow:2.9.3
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=LocalExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - AIRFLOW__WEBSERVER__SECRET_KEY=HhPfLTQKKQBrRkohP_5GVVIzCY4I6Zet8udU6_Pcg7iHqYiD84LslPMujE5m4XyCS1I0pZ7ZofkgdYu4jNQGhA   # webserver ile aynı
+      # Pipeline envs
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - BQ_PROJECT_ID=${BQ_PROJECT_ID}
+      - BQ_DATASET_ID=${BQ_DATASET_ID}
+      - BQ_TABLE_ID=${BQ_TABLE_ID}
+      - SOURCE_NAME=${SOURCE_NAME}
+      - GOOGLE_APPLICATION_CREDENTIALS=/home/airflow/.google/bigquery_key.json
+      - _PIP_ADDITIONAL_REQUIREMENTS=google-cloud-bigquery==3.20.1 google-generativeai==0.7.2 beautifulsoup4==4.12.3 requests==2.32.3 python-dotenv==1.0.1
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./plugins:/opt/airflow/plugins
+      - "C:/Users/ttalh/Downloads/trt_news_pipeline/secrets/bigquery_key.json:/home/airflow/.google/bigquery_key.json:ro"
+    command: scheduler
+
+  airflow-init:
+    image: my-airflow:2.9.3
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=LocalExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - AIRFLOW__WEBSERVER__SECRET_KEY=HhPfLTQKKQBrRkohP_5GVVIzCY4I6Zet8udU6_Pcg7iHqYiD84LslPMujE5m4XyCS1I0pZ7ZofkgdYu4jNQGhA
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./plugins:/opt/airflow/plugins
+    # İlk kurulum: DB init + admin kullanıcı oluştur (kullanıcı zaten varsa hata yeme)
+    command: ["bash","-lc","airflow db init && airflow users create --username admin --password admin --firstname admin --lastname user --role Admin --email admin@example.com || true"]
+
+volumes:
+  postgres_data:
